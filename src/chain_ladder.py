@@ -6,7 +6,8 @@ Steps:
     2. Chain Ladder (volume-weighted, all years) on both triangles.
     3. Bornhuetter-Ferguson on both, using premium x expected loss ratio.
     4. Select one method per accident year; compare with the true reserves (mock data only).
-    5. Save development factors and the reserve summary to outputs/.
+    5. Split large vs attritional claims; give a reserve range (low = case O/S, high = CL).
+    6. Save development factors, the reserve summary and the large-claim split to outputs/.
 """
 
 import numpy as np
@@ -22,6 +23,7 @@ ELR = 0.63                             # Singapore motor incurred loss ratio, MA
 TAIL = 1.0                             # no development beyond the last observed age (short-tail motor)
 DEFAULT_METHOD = "Inc_CL"              # incurred CL: uses case reserve knowledge on open claims
 SELECTION_OVERRIDES = {2025: "Paid_BF"}  # least mature year: BF avoids magnifying sparse data
+LARGE_THRESHOLD = 50_000               # claim incurred to date; near a natural break (62 claims, ~26% of incurred)
 
 
 def chain_ladder(tri, tail=TAIL):
@@ -79,6 +81,31 @@ def run_methods(paid_tri, inc_tri, premium):
     return reserves, method, factors
 
 
+def large_attritional_split(df, threshold=LARGE_THRESHOLD):
+    """Attritional reserve (incurred CL) plus a low-high range for large claims.
+
+    Low  = large-claim case O/S only; High = incurred CL on large claims (thin data).
+    Claims are classified by incurred as at the valuation date.
+    """
+    claim_incurred = df.groupby("Claim_ID")["Transaction_Amount"].sum()
+    is_large = df["Claim_ID"].isin(claim_incurred.index[claim_incurred > threshold])
+
+    parts = {}
+    for name, data in [("Att", df.loc[~is_large]), ("Lrg", df.loc[is_large])]:
+        paid_latest = latest_diagonal(build_triangle(data.loc[data["Transaction_Type"] == "Payment"]))
+        _, _, res = chain_ladder(build_triangle(data))
+        parts[name] = {"CL": res["Ultimate"] - paid_latest, "OS": res["Latest"] - paid_latest}
+
+    split = pd.DataFrame({
+        "Attritional": parts["Att"]["CL"],
+        "Large_Low":   parts["Lrg"]["OS"],
+        "Large_High":  parts["Lrg"]["CL"],
+    })
+    split["Total_Low"] = split["Attritional"] + split["Large_Low"]
+    split["Total_High"] = split["Attritional"] + split["Large_High"]
+    return split
+
+
 def main():
     df = load_transactions()
     validate(df)
@@ -110,6 +137,12 @@ def main():
     print(f"\nSelection: {DEFAULT_METHOD} for all years, overrides {SELECTION_OVERRIDES}")
     print("Total reserve error vs truth (%):")
     print(error_pct.round(1).to_string())
+
+    split = large_attritional_split(df)
+    split["True"] = truth["True_Total_Reserve"]
+    split.round(2).to_csv(OUTPUT_DIR / "large_claim_split.csv")
+    print(f"\nLarge vs attritional split (threshold ${LARGE_THRESHOLD:,}), totals $000s:")
+    print((split.sum() / 1000).round(0).to_string())
 
 
 if __name__ == "__main__":
