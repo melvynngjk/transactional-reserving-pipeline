@@ -6,8 +6,6 @@ Diagnostic charts for the reserving pipeline, saved as PNGs to outputs/.
     method_comparison.png   - reserves by method vs the true reserves (mock data only)
 """
 
-import matplotlib
-matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -117,6 +115,7 @@ def plot_method_comparison(reserves):
 
 
 def main():
+    plt.switch_backend("Agg")
     apply_style()
 
     df = load_transactions()

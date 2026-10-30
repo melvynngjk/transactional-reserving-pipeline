@@ -2,3 +2,5 @@
 sandbox/
 .ipynb_checkpoints/
 __pycache__/
+data/cas/
+data/mas/
