@@ -254,4 +254,8 @@ python src/real_data.py            # CAS and MAS analysis (needs the files below
 
 ---
 
-*Melvyn Ng Jun Kang · Actuarial candidate (SOA Exam P passed, SOA Exam FM in progress), Singapore · [LinkedIn](https://www.linkedin.com/)*
+## Author
+
+Melvyn Ng Jun Kang
+
+Aspiring actuarial analyst in Singapore, passed SOA Exams P and FM.
